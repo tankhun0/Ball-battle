@@ -79,6 +79,7 @@
     grid-template-columns: 220px 1fr 220px;
     gap: 24px;
     width: min(1100px, 96vw);
+    align-items: start;
   }
   .stage {
     background: #1a1a1a;
@@ -114,8 +115,10 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    align-content: center;
+    align-content: flex-start;
     gap: 14px;
+    max-height: calc(100vh - 320px);
+    overflow-y: auto;
   }
   .ball-card { width: 160px; }
   .ball-card {
@@ -224,6 +227,7 @@
     transition: width 80ms linear;
   }
   .chargefill.full { background: #ffd60a; box-shadow: 0 0 6px #ffd60a; }
+  .chargefill.b1 { background: #ff8a3d; }
   .cardhistory {
     display: flex;
     gap: 4px;
@@ -298,6 +302,7 @@
       <div class="stat">
         <div class="name" style="color:#3aa7ff" id="label-blue">BLUE</div>
         <div class="hpbar"><div id="hp-blue" class="hpfill" style="background:#3aa7ff; width:100%"></div></div>
+        <div class="chargebar" id="bar1-row-blue" style="display:none;"><div id="bar1-blue" class="chargefill b1"></div></div>
         <div class="chargebar" id="charge-row-blue" style="display:none;"><div id="charge-blue" class="chargefill"></div></div>
         <div class="cardhistory" id="history-blue" style="display:none;">
           <canvas class="hcanvas" width="36" height="50"></canvas>
@@ -310,6 +315,7 @@
       <div class="stat">
         <div class="name" style="color:#ff5566" id="label-red">RED</div>
         <div class="hpbar"><div id="hp-red" class="hpfill" style="background:#ff5566; width:100%"></div></div>
+        <div class="chargebar" id="bar1-row-red" style="display:none;"><div id="bar1-red" class="chargefill b1"></div></div>
         <div class="chargebar" id="charge-row-red" style="display:none;"><div id="charge-red" class="chargefill"></div></div>
         <div class="cardhistory" id="history-red" style="display:none;">
           <canvas class="hcanvas" width="36" height="50"></canvas>
@@ -439,27 +445,227 @@ function drawSlime(ctx, r, color, opts) {
   ctx.restore();
 }
 
-function drawBeamBall(ctx, r, color, opts) {
-  const angle = opts?.beamAngle ?? 0;
+function drawWheelBall(ctx, r, color, opts) {
+  const spin = opts?.wheelSpin ?? 0;
+  ctx.save();
+  ctx.rotate(spin);
+  // Outer tire
+  ctx.fillStyle = '#222';
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  // Tread
+  ctx.strokeStyle = '#444';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+  ctx.stroke();
+  // Rim (team color)
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.7, 0, Math.PI * 2);
+  ctx.fill();
+  // Spokes
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = r * 0.10;
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a) * r * 0.65, Math.sin(a) * r * 0.65);
+    ctx.stroke();
+  }
+  // Hub
+  ctx.fillStyle = '#1a1a1a';
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawMeteorBall(ctx, r, color, opts) {
+  const spin = opts?.meteorSpin ?? 0;
+  ctx.save();
+  ctx.rotate(spin);
+  const points = 12;
+  // halo glow
+  ctx.fillStyle = 'rgba(255, 100, 30, 0.4)';
+  ctx.beginPath();
+  for (let i = 0; i < points; i++) {
+    const a = (i / points) * Math.PI * 2;
+    const wobble = 1.18 + 0.12 * Math.sin(a * 3 + 1);
+    const x = Math.cos(a) * r * wobble;
+    const y = Math.sin(a) * r * wobble;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+  // body — irregular shape
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < points; i++) {
+    const a = (i / points) * Math.PI * 2;
+    const wobble = 1 + 0.18 * Math.sin(a * 3 + 1);
+    const x = Math.cos(a) * r * wobble;
+    const y = Math.sin(a) * r * wobble;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+  // craters
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+  ctx.beginPath(); ctx.arc(-r * 0.20, r * 0.10, r * 0.15, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc( r * 0.30, -r * 0.20, r * 0.13, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc( r * 0.05,  r * 0.40, r * 0.10, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawOrbitBall(ctx, r, color, opts) {
+  // body (team color)
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+  // continents (green/brown patches)
+  ctx.fillStyle = '#3a7a2a';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.30, -r * 0.20, r * 0.32, r * 0.20, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse( r * 0.40,  r * 0.30, r * 0.26, r * 0.16, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#7a5a2a';
+  ctx.beginPath();
+  ctx.ellipse(r * 0.10, -r * 0.50, r * 0.18, r * 0.10, 0.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.45, r * 0.40, r * 0.14, r * 0.08, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+  // orbit ring
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 2.0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawMaceBall(ctx, r, color, opts) {
   // body
   ctx.fillStyle = color;
   ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-  // 2 barrels 180° apart
+  // mace symbol — small spiked sphere
+  const maceR = r * 0.32;
+  // spikes (8 around)
+  ctx.fillStyle = '#444';
+  ctx.strokeStyle = '#111';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const innerR = maceR * 0.95;
+    const outerR = maceR + r * 0.13;
+    const halfWidth = 0.18;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a - halfWidth) * innerR, Math.sin(a - halfWidth) * innerR);
+    ctx.lineTo(Math.cos(a) * outerR, Math.sin(a) * outerR);
+    ctx.lineTo(Math.cos(a + halfWidth) * innerR, Math.sin(a + halfWidth) * innerR);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  // center sphere
+  ctx.fillStyle = '#888';
+  ctx.beginPath(); ctx.arc(0, 0, maceR, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#222';
+  ctx.stroke();
+  // highlight
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+  ctx.beginPath();
+  ctx.arc(-maceR * 0.3, -maceR * 0.3, maceR * 0.25, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawTripWireBall(ctx, r, color, opts) {
+  // body
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+  // zigzag string
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  const segs = 5;
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const x = -r * 0.6 + t * r * 1.2;
+    const y = (i % 2 === 0 ? -1 : 1) * r * 0.2;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  // knot dots at the endpoints
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(-r * 0.6, -r * 0.2, r * 0.1, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc( r * 0.6,  r * 0.2, r * 0.1, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawParryBall(ctx, r, color, opts) {
+  // body
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+  // heater shield
+  ctx.fillStyle = '#dddddd';
+  ctx.strokeStyle = '#222';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.45, -r * 0.5);
+  ctx.lineTo( r * 0.45, -r * 0.5);
+  ctx.lineTo( r * 0.45,  r * 0.05);
+  ctx.bezierCurveTo(r * 0.45, r * 0.5,  r * 0.2,  r * 0.6, 0, r * 0.6);
+  ctx.bezierCurveTo(-r * 0.2, r * 0.6, -r * 0.45, r * 0.5, -r * 0.45, r * 0.05);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // cross emblem
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 0.4);
+  ctx.lineTo(0,  r * 0.45);
+  ctx.moveTo(-r * 0.3, -r * 0.05);
+  ctx.lineTo( r * 0.3, -r * 0.05);
+  ctx.stroke();
+}
+
+function drawBeamBall(ctx, r, color, opts) {
+  const angle = opts?.beamAngle ?? 0;
+  const inSkill = opts?.beamSkill === true;
+  // body
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
   ctx.save();
   ctx.rotate(angle);
   ctx.fillStyle = '#222';
   ctx.strokeStyle = '#000';
   ctx.lineWidth = 1;
-  // +X barrel
-  ctx.fillRect(r, -r * 0.20, r * 0.55, r * 0.4);
-  ctx.strokeRect(r, -r * 0.20, r * 0.55, r * 0.4);
-  // -X barrel
-  ctx.fillRect(-(r + r * 0.55), -r * 0.20, r * 0.55, r * 0.4);
-  ctx.strokeRect(-(r + r * 0.55), -r * 0.20, r * 0.55, r * 0.4);
-  // muzzle accents
-  ctx.fillStyle = '#660000';
-  ctx.beginPath(); ctx.arc(r * 1.5, 0, r * 0.10, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(-r * 1.5, 0, r * 0.10, 0, Math.PI * 2); ctx.fill();
+  const barLen = r * 0.55;
+  if (inSkill) {
+    // Both guns parallel on +X side, vertically offset
+    const offset = r * 0.32;
+    ctx.fillRect(r, -offset - r * 0.18, barLen, r * 0.36);
+    ctx.strokeRect(r, -offset - r * 0.18, barLen, r * 0.36);
+    ctx.fillRect(r,  offset - r * 0.18, barLen, r * 0.36);
+    ctx.strokeRect(r,  offset - r * 0.18, barLen, r * 0.36);
+    ctx.fillStyle = '#660000';
+    ctx.beginPath(); ctx.arc(r + barLen, -offset, r * 0.10, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r + barLen,  offset, r * 0.10, 0, Math.PI * 2); ctx.fill();
+  } else {
+    // 2 barrels 180° apart, spinning together
+    ctx.fillRect(r, -r * 0.20, barLen, r * 0.4);
+    ctx.strokeRect(r, -r * 0.20, barLen, r * 0.4);
+    ctx.fillRect(-(r + barLen), -r * 0.20, barLen, r * 0.4);
+    ctx.strokeRect(-(r + barLen), -r * 0.20, barLen, r * 0.4);
+    ctx.fillStyle = '#660000';
+    ctx.beginPath(); ctx.arc(r + barLen, 0, r * 0.10, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(-(r + barLen), 0, r * 0.10, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -598,6 +804,12 @@ const BALL_TYPES = [
   { id: 'accel', name: 'ACCELERATOR',  draw: drawAccelerator,  maxCharge: 26,  bodyDamage: 1 },
   { id: 'magic', name: 'MAGICIAN',     draw: drawMagician,     maxCharge: 0,   bodyDamage: 0 },
   { id: 'beam',  name: 'BEAM',         draw: drawBeamBall,     maxCharge: 5,   bodyDamage: 0 },
+  { id: 'parry', name: 'PARRY',        draw: drawParryBall,    maxCharge: 3,   bodyDamage: 1 },
+  { id: 'trip',  name: 'TRIP WIRE',    draw: drawTripWireBall, maxCharge: 5,   bodyDamage: 0 },
+  { id: 'mace',  name: 'MACE',         draw: drawMaceBall,     maxCharge: 3,   bodyDamage: 0 },
+  { id: 'orbit', name: 'ORBIT',        draw: drawOrbitBall,    maxCharge: 100, bodyDamage: 0 },
+  { id: 'meteor',name: 'METEOR',       draw: drawMeteorBall,   maxCharge: 10,  bodyDamage: 3 },
+  { id: 'wheel', name: 'WHEEL',        draw: drawWheelBall,    maxCharge: 3,   bodyDamage: 3 },
 ];
 
 const COLOR_BLUE = '#3aa7ff';
@@ -656,7 +868,7 @@ BALL_TYPES.forEach(type => {
 
   const c = card.querySelector('canvas');
   const cctx = c.getContext('2d');
-  drawBallAt(cctx, type, c.width/2, c.height/2, 18, COLOR_PREVIEW, { bladeAngle: -Math.PI/4, gunAngle: -Math.PI/4, elemAngle: 0, beamAngle: 0 });
+  drawBallAt(cctx, type, c.width/2, c.height/2, 18, COLOR_PREVIEW, { bladeAngle: -Math.PI/4, gunAngle: -Math.PI/4, elemAngle: 0, beamAngle: 0, meteorSpin: 0, wheelSpin: 0 });
 
   card.querySelectorAll('.pick-btn').forEach(btn => {
     btn.onclick = () => {
@@ -689,7 +901,7 @@ function drawStage(ctx, type, color) {
     ctx.setLineDash([]);
     return;
   }
-  drawBallAt(ctx, type, 90, 90, 32, color, { bladeAngle: stageAngle * 5, gunAngle: stageAngle * 5, elemAngle: stageAngle * 2, beamAngle: stageAngle * 3 });
+  drawBallAt(ctx, type, 90, 90, 32, color, { bladeAngle: stageAngle * 5, gunAngle: stageAngle * 5, elemAngle: stageAngle * 2, beamAngle: stageAngle * 3, meteorSpin: stageAngle * 2, wheelSpin: stageAngle * 4 });
 }
 
 document.getElementById('btn-back').onclick  = () => showScreen('title');
@@ -762,11 +974,92 @@ const ACCEL_RATE_PER_FRAME = 0.04;
 const ACCEL_MAX_SPEED      = 30;
 const ACCEL_RAGE_DURATION  = 5000;
 // Magician
+// Wheel ball
+const WHEEL_BAR1_MAX            = 5;
+const WHEEL_BAR1_RATE_PER_SEC   = 5 / 3;
+const WHEEL_BAR2_MAX            = 3;
+const WHEEL_DASH_SPEED          = 12;
+const WHEEL_DASH_DAMAGE         = 5;
+const WHEEL_DASH_TURN_RATE      = 0.05;
+const WHEEL_DASH_HOMING_MS      = 500;
+const WHEEL_DASH_DURATION_MS    = 3000;
+const WHEEL_BORDER_DAMAGE       = 7;
+const WHEEL_BORDER_START_SPEED  = 6;
+const WHEEL_BORDER_END_SPEED    = 36;
+const WHEEL_BORDER_DURATION_MS  = 5000;
+const WHEEL_FINAL_DAMAGE        = 30;
+const WHEEL_JUMP_DURATION_MS    = 400;
+const WHEEL_JUMP_PEAK           = 60;
+// Meteor ball
+const METEOR_BURN_DURATION_MS = 3000;
+const METEOR_BURN_TICK_MS     = 1000;
+const METEOR_BURN_DAMAGE      = 1;
+const METEOR_CHARGE_PER_TICK  = 1;
+const METEOR_GIANT_DAMAGE     = 20;
+const METEOR_GIANT_AOE_RADIUS = 140;
+const METEOR_PIECE_COUNT      = 25;
+const METEOR_PIECE_DAMAGE     = 5;
+const METEOR_PIECE_SPEED      = 5;
+const METEOR_PIECE_RADIUS     = 8;
+const METEOR_FALL_DURATION_MS = 1000;
+// Orbit ball
+const ORBIT_RING_MULT       = 2.0;
+const ORBIT_ROT_SPEED       = 0.04;
+const ORBIT_GROW_RATE       = 0.05; // per frame, grows orbit ball outward toward the ring
+const ORBIT_BALL_RADIUS     = 6;
+const ORBIT_DAMAGE_NORMAL   = 1;
+const ORBIT_DAMAGE_SPIKY    = 2;
+const ORBIT_DAMAGE_GLOOMY   = 3;
+const ORBIT_DAMAGE_HOMING_ORBIT = 3;
+const ORBIT_SPIKE_DAMAGE    = 1;
+const ORBIT_DAMAGE_HOMING_FLY   = 5;
+const ORBIT_SPAWN_INTERVAL_MS = 1000;
+const ORBIT_CHARGE_PER_SEC  = 10;
+const SPIKY_SHOOT_INTERVAL_MS = 3000;
+const SPIKY_SHOOT_COUNT     = 3;
+const GLOOMY_TILE_INTERVAL_MS = 200;
+const GLOOMY_TILE_LIFETIME_MS = 3000;
+const GLOOMY_TILE_RADIUS    = 25;
+const GLOOMY_SLOW_DURATION_MS = 2000;
+const GLOOMY_SLOW_FACTOR    = 0.5;
+const HOMING_ORBIT_TIME_MS  = 5000;
+const HOMING_DURATION_MS    = 3000;
+const HOMING_SPEED          = 2;
+const HOMING_TURN_RATE      = 0.04;
+const SKILL_ORBIT_COUNT     = 10;
+const ORBIT_LIFETIME_MS     = 5000;
+// Mace ball
+const MACE_INTERVAL_MS       = 2000;
+const MACE_SPEED             = 5;
+const MACE_DAMAGE            = 3;
+const MACE_KNOCKBACK         = 4;
+const MACE_RADIUS            = 16;
+const MACE_HIT_COOLDOWN      = 300;
+const GOLDEN_LANDING_DAMAGE  = 5;
+const GOLDEN_SPIKE_DAMAGE    = 2;
+const GOLDEN_SPIKE_SPEED     = 6;
+const GOLDEN_PULL_DAMAGE     = 10;
+const GOLDEN_PARK_DURATION_MS = 1500;
+const GOLDEN_SKILL_COOLDOWN_MS = 250;
+const SPIKE_LIFETIME_MS      = 500;
+const SPIKE_RADIUS           = 4;
+// Trip wire
+const TRIP_COOLDOWN_MS    = 3000;
+const TRIP_TRAP_DAMAGE    = 7;
+const TRIP_SUPER_DAMAGE   = 10;
+const TRIP_SUPER_KB       = 6;
+// Parry ball
+const PARRY_BASE_CHANCE  = 0.25;
+const PARRY_DASH_DAMAGE  = 10;
+const PARRY_SKILL_MS     = 5000;
+const PARRY_SKILL_AT     = 3;
+const PARRY_RECOIL_MS    = 200;
 // Beam ball
-const BEAM_SHOOT_DURATION = 5000;
-const BEAM_COOL_DURATION  = 3000;
-const BEAM_SKILL_DURATION = 5000;
-const BEAM_SPIN_SPEED     = 0.06;
+const BEAM_SHOOT_DURATION    = 5000;
+const BEAM_COOL_DURATION     = 3000;
+const BEAM_SKILL_AIM_DURATION = 1000;
+const BEAM_SKILL_DURATION    = 5000;
+const BEAM_SPIN_SPEED        = 0.03;
 const BEAM_TICK_INTERVAL  = 100;
 const BEAM_DAMAGE         = 1;
 const BEAM_BIG_DAMAGE     = 3;
@@ -781,7 +1074,7 @@ const CARD_HOMING_DURATION_MS = 3000;
 const CARD_HALF_W     = 7;
 const CARD_HALF_H     = 10;
 
-let balls, gameOver, hitFlashFrames, countdownStart, fragments, bullets, bombs, lasers, magicBalls, lightningSpots, particles, cards;
+let balls, gameOver, hitFlashFrames, countdownStart, fragments, bullets, bombs, lasers, magicBalls, lightningSpots, particles, cards, traps, maces, spikes, orbits, gloomTiles, fallingMeteors, meteorPieces;
 const COUNTDOWN_MS = 3500; // 1s each for 3, 2, 1, then 500ms for GO!
 
 function randomVelocity() {
@@ -827,11 +1120,40 @@ function createBall(team, x, y, type, slimeTier) {
     rageEndTime: 0,
     cardHistory: [],
     skillReady: false,
-    beamState: 'shoot',
+    beamState: 'cool',
     beamStateStart: 0,
     beamCharge: 0,
     beamAngle: Math.random() * Math.PI * 2,
     skillBeamAngle: 0,
+    parryCount: 0,
+    parrySkillEndTime: 0,
+    dashTriggeredAt: 0,
+    parryRecoilEnd: 0,
+    tripState: 'idle',
+    tripAnchors: [],
+    tripCooldownEnd: 0,
+    trapsPlaced: 0,
+    superReady: false,
+    bar1: 0,
+    bar2: 0,
+    lastMaceTime: 0,
+    inSkill: false,
+    skillState: 'idle',
+    skillNextAction: 0,
+    skillThrowsRemaining: 0,
+    orbitChargeUpdate: 0,
+    lastOrbitSpawn: 0,
+    slowedUntil: 0,
+    meteorBurnUntil: 0,
+    meteorBurnLastTick: 0,
+    meteorBurnSourceTeam: null,
+    meteorSpin: 0,
+    wheelPhase: 'normal',
+    wheelPhaseStart: 0,
+    wheelSpin: 0,
+    wheelJumpStartX: 0,
+    wheelJumpStartY: 0,
+    wheelBorderSide: 'bottom',
   };
 }
 
@@ -840,7 +1162,124 @@ function getBodyDamage(b) {
     const speed = Math.hypot(b.vx, b.vy);
     return Math.max(1, Math.floor((1 + speed) / 3));
   }
+  if (b.type.id === 'parry' && b.state === 'dashing') {
+    return PARRY_DASH_DAMAGE;
+  }
+  if (b.type.id === 'wheel') {
+    if (b.wheelPhase === 'invisible') return WHEEL_DASH_DAMAGE;
+    if (b.wheelPhase === 'border')    return WHEEL_BORDER_DAMAGE;
+    if (b.wheelPhase === 'final')     return WHEEL_FINAL_DAMAGE;
+  }
   return b.bodyDamage;
+}
+
+// Central damage funnel — handles parry interception. Returns false if parried.
+function tryHitBall(target, damage, attackerTeam, now) {
+  if (target.hp <= 0 || damage <= 0) {
+    if (damage > 0) target.hp -= damage; // no-op for hp<=0
+    return target.hp > 0;
+  }
+  if (target.type.id === 'parry' && target.team !== attackerTeam) {
+    const chance = target.parrySkillEndTime > now ? 1 : PARRY_BASE_CHANCE;
+    if (Math.random() < chance) {
+      triggerParry(target, attackerTeam, now);
+      return false;
+    }
+  }
+  target.hp -= damage;
+  return true;
+}
+
+function spawnParryBurst(b) {
+  for (let i = 0; i < 14; i++) {
+    const angle = (i / 14) * Math.PI * 2 + Math.random() * 0.3;
+    const speed = 4 + Math.random() * 4;
+    particles.push({
+      x: b.x,
+      y: b.y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      size: 5 + Math.random() * 3,
+      color: Math.random() < 0.5 ? '#ffffff' : '#cce8ff',
+      life: 1.0,
+      decay: 0.05 + Math.random() * 0.03,
+    });
+  }
+  hitFlashFrames = 6;
+}
+
+function triggerParry(target, attackerTeam, now) {
+  spawnParryBurst(target);
+  // Increment count only if not currently in skill
+  if (target.parrySkillEndTime <= now) {
+    target.parryCount += 1;
+    if (target.parryCount >= PARRY_SKILL_AT) {
+      target.parrySkillEndTime = now + PARRY_SKILL_MS;
+      target.parryCount = 0;
+    }
+  }
+  // Dash toward closest enemy of attacker's team
+  let attacker = null;
+  let bestD = Infinity;
+  for (const e of balls) {
+    if (e.team !== attackerTeam || e.hp <= 0) continue;
+    const d = Math.hypot(e.x - target.x, e.y - target.y);
+    if (d < bestD) { bestD = d; attacker = e; }
+  }
+  if (attacker) {
+    const dx = attacker.x - target.x;
+    const dy = attacker.y - target.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    // Recoil: brief backward dash before the forward strike.
+    target.vx = -dx / dist * DASH_SPEED;
+    target.vy = -dy / dist * DASH_SPEED;
+    target.state = 'parry_recoil';
+    target.parryRecoilEnd = now + PARRY_RECOIL_MS;
+    target.dashTriggeredAt = now;
+  }
+}
+
+function spawnDashParticles(b) {
+  for (let i = 0; i < 2; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const off = b.radius * (0.4 + Math.random() * 0.4);
+    particles.push({
+      x: b.x + Math.cos(a) * off,
+      y: b.y + Math.sin(a) * off,
+      vx: (Math.random() - 0.5) * 0.6,
+      vy: (Math.random() - 0.5) * 0.6,
+      size: 4 + Math.random() * 3,
+      color: Math.random() < 0.5 ? '#ffffff' : '#cce8ff',
+      life: 1.0,
+      decay: 0.05 + Math.random() * 0.03,
+    });
+  }
+}
+
+function updateParry(b, now) {
+  // After the recoil window, re-aim at the closest enemy and dash forward
+  if (b.state === 'parry_recoil' && now >= b.parryRecoilEnd) {
+    const enemy = findClosestEnemy(b);
+    if (enemy) {
+      const dx = enemy.x - b.x;
+      const dy = enemy.y - b.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      b.vx = dx / dist * DASH_SPEED;
+      b.vy = dy / dist * DASH_SPEED;
+    }
+    b.state = 'dashing';
+    b.dashTriggeredAt = now;
+  }
+
+  if (b.parrySkillEndTime > now) {
+    const remaining = b.parrySkillEndTime - now;
+    b.charge = (remaining / PARRY_SKILL_MS) * b.type.maxCharge;
+  } else {
+    b.charge = b.parryCount;
+  }
+  if (b.state === 'dashing' || b.state === 'parry_recoil') {
+    spawnDashParticles(b);
+  }
 }
 
 function updateAccelerator(b, now) {
@@ -897,6 +1336,13 @@ function startBattle() {
   lightningSpots = [];
   particles = [];
   cards = [];
+  traps = [];
+  maces = [];
+  spikes = [];
+  orbits = [];
+  gloomTiles = [];
+  fallingMeteors = [];
+  meteorPieces = [];
   gameOver = false;
   hitFlashFrames = 0;
   countdownStart = performance.now();
@@ -1014,12 +1460,20 @@ function updateHUD() {
     const cs = document.querySelectorAll('#history-red canvas');
     for (let i = 0; i < cs.length; i++) drawHistoryCard(cs[i], redRep.cardHistory[i]);
   }
+
+  const bar1Max = (rep) => rep.type.id === 'mace' ? 2 : (rep.type.id === 'wheel' ? 5 : 0);
+  const blueBar1Max = bar1Max(blueRep);
+  const redBar1Max  = bar1Max(redRep);
+  document.getElementById('bar1-row-blue').style.display = blueBar1Max > 0 ? '' : 'none';
+  document.getElementById('bar1-row-red').style.display  = redBar1Max  > 0 ? '' : 'none';
+  if (blueBar1Max > 0) document.getElementById('bar1-blue').style.width = (blueRep.bar1 / blueBar1Max) * 100 + '%';
+  if (redBar1Max  > 0) document.getElementById('bar1-red').style.width  = (redRep.bar1  / redBar1Max)  * 100 + '%';
 }
 
 function tryDealDamage(attacker, target, dmg, now) {
   if (now - attacker.lastDamageDealt < HIT_COOLDOWN) return false;
-  target.hp -= dmg;
   attacker.lastDamageDealt = now;
+  if (!tryHitBall(target, dmg, attacker.team, now)) return false; // parried
   hitFlashFrames = 6;
   return true;
 }
@@ -1068,9 +1522,10 @@ function updateBullets() {
       const dx = bul.x - ball.x, dy = bul.y - ball.y;
       const r = ball.radius + BULLET_RADIUS;
       if (dx*dx + dy*dy < r*r) {
-        ball.hp -= BULLET_DAMAGE;
-        hitFlashFrames = 6;
-        hit = true;
+        if (tryHitBall(ball, BULLET_DAMAGE, bul.owner.team, performance.now())) {
+          hitFlashFrames = 6;
+        }
+        hit = true; // bullet despawns whether parried or not
         break;
       }
     }
@@ -1187,8 +1642,7 @@ function explodeBomb(bomb, now) {
       if (along < 0 || along > dist) continue;
       const perp = Math.abs(dx * (-sin) + dy * cos);
       if (perp < ball.radius + LASER_HALF_WIDTH) {
-        ball.hp -= damage;
-        anyHit = true;
+        if (tryHitBall(ball, damage, bomb.team, now)) anyHit = true;
       }
     }
   }
@@ -1301,7 +1755,7 @@ function spawnMagicBall(b, element, angle) {
 }
 
 function applyMagicEffect(ball, mb, now) {
-  ball.hp -= mb.damage;
+  if (!tryHitBall(ball, mb.damage, mb.team, now)) return; // parried — skip status
   hitFlashFrames = 6;
   if (mb.element === 'flame') {
     ball.burnEndTime = now + BURN_DURATION_MS;
@@ -1367,8 +1821,7 @@ function updateLightningSpots(now) {
         const dy = ball.y - spot.y;
         const r = LIGHTNING_AOE + ball.radius;
         if (dx*dx + dy*dy < r*r) {
-          ball.hp -= LIGHTNING_DMG;
-          hitFlashFrames = 8;
+          if (tryHitBall(ball, LIGHTNING_DMG, spot.team, now)) hitFlashFrames = 8;
         }
       }
     }
@@ -1383,6 +1836,14 @@ function tickStatusEffects(now) {
       if (now - ball.burnLastTick >= 1000) {
         ball.hp -= BURN_DMG_PER_TICK;
         ball.burnLastTick = now;
+      }
+    }
+    if (ball.meteorBurnUntil > now) {
+      if (now - ball.meteorBurnLastTick >= METEOR_BURN_TICK_MS) {
+        ball.hp -= METEOR_BURN_DAMAGE;
+        ball.meteorBurnLastTick = now;
+        const mb = balls.find(b => b.type.id === 'meteor' && b.team === ball.meteorBurnSourceTeam && b.hp > 0);
+        if (mb) mb.charge = Math.min(mb.type.maxCharge, mb.charge + METEOR_CHARGE_PER_TICK);
       }
     }
   }
@@ -1573,8 +2034,7 @@ function updateCards(now) {
       const r = ball.radius + 8;
       if (dx*dx + dy*dy < r*r) {
         if (card.damage > 0) {
-          ball.hp -= card.damage;
-          hitFlashFrames = 6;
+          if (tryHitBall(ball, card.damage, card.team, now)) hitFlashFrames = 6;
         }
         hit = true;
         break;
@@ -1641,37 +2101,79 @@ function updateMagician(b, now) {
   }
 }
 
-function applyBeamDamage(b, now) {
-  const isSkill = b.beamState === 'skill';
-  const tickDmg = isSkill ? BEAM_BIG_DAMAGE : BEAM_DAMAGE;
-  const halfW   = isSkill ? BEAM_BIG_HALF_W : BEAM_LASER_HALF_W;
-  const angles  = isSkill ? [b.skillBeamAngle] : [b.beamAngle, b.beamAngle + Math.PI];
+// Beam segments — origin is gun tip in world coords, plus angle + halfWidth
+function getBeamSegments(b) {
+  const segs = [];
+  const r = b.radius;
+  const barLen = r * 0.55;
+  const cos = Math.cos(b.beamAngle);
+  const sin = Math.sin(b.beamAngle);
 
-  for (const ang of angles) {
-    const cos = Math.cos(ang);
-    const sin = Math.sin(ang);
+  if (b.beamState === 'shoot') {
+    const tipDist = r + barLen;
+    segs.push({
+      x: b.x + cos * tipDist,
+      y: b.y + sin * tipDist,
+      angle: b.beamAngle,
+      halfWidth: BEAM_LASER_HALF_W,
+    });
+    segs.push({
+      x: b.x - cos * tipDist,
+      y: b.y - sin * tipDist,
+      angle: b.beamAngle + Math.PI,
+      halfWidth: BEAM_LASER_HALF_W,
+    });
+  } else if (b.beamState === 'skill_fire') {
+    const tipX = r + barLen;
+    const offset = r * 0.32;
+    // Top gun tip: local (tipX, -offset)
+    segs.push({
+      x: b.x + tipX * cos - (-offset) * sin,
+      y: b.y + tipX * sin + (-offset) * cos,
+      angle: b.beamAngle,
+      halfWidth: BEAM_BIG_HALF_W,
+    });
+    // Bottom gun tip: local (tipX, +offset)
+    segs.push({
+      x: b.x + tipX * cos - offset * sin,
+      y: b.y + tipX * sin + offset * cos,
+      angle: b.beamAngle,
+      halfWidth: BEAM_BIG_HALF_W,
+    });
+  }
+  return segs;
+}
+
+function applyBeamDamage(b, now) {
+  const isSkill = b.beamState === 'skill_fire';
+  const tickDmg = isSkill ? BEAM_BIG_DAMAGE : BEAM_DAMAGE;
+  const segs = getBeamSegments(b);
+
+  for (const seg of segs) {
+    const cos = Math.cos(seg.angle);
+    const sin = Math.sin(seg.angle);
     let dist = Infinity;
-    if (cos >  0.001) dist = Math.min(dist, (W - b.x) / cos);
-    if (cos < -0.001) dist = Math.min(dist, -b.x / cos);
-    if (sin >  0.001) dist = Math.min(dist, (H - b.y) / sin);
-    if (sin < -0.001) dist = Math.min(dist, -b.y / sin);
+    if (cos >  0.001) dist = Math.min(dist, (W - seg.x) / cos);
+    if (cos < -0.001) dist = Math.min(dist, -seg.x / cos);
+    if (sin >  0.001) dist = Math.min(dist, (H - seg.y) / sin);
+    if (sin < -0.001) dist = Math.min(dist, -seg.y / sin);
     if (!isFinite(dist)) continue;
 
     for (const enemy of balls) {
       if (enemy.team === b.team) continue;
       if (enemy.hp <= 0) continue;
-      const dx = enemy.x - b.x;
-      const dy = enemy.y - b.y;
+      const dx = enemy.x - seg.x;
+      const dy = enemy.y - seg.y;
       const along = dx * cos + dy * sin;
       if (along < 0 || along > dist) continue;
       const perp = Math.abs(dx * (-sin) + dy * cos);
-      if (perp >= enemy.radius + halfW) continue;
+      if (perp >= enemy.radius + seg.halfWidth) continue;
 
       enemy.beamLastTick = enemy.beamLastTick || {};
       const key = b.team;
       if (now - (enemy.beamLastTick[key] || 0) < BEAM_TICK_INTERVAL) continue;
       enemy.beamLastTick[key] = now;
-      enemy.hp -= tickDmg;
+      if (!tryHitBall(enemy, tickDmg, b.team, now)) continue; // parried
       hitFlashFrames = 4;
 
       if (isSkill) {
@@ -1691,29 +2193,37 @@ function applyBeamDamage(b, now) {
 function updateBeamBall(b, now) {
   if (b.beamStateStart === 0) b.beamStateStart = now;
 
-  // Spin guns when not in skill
-  if (b.beamState !== 'skill') {
+  // Spin guns in cool/shoot, track enemy in skill_aim, lock during skill_fire
+  if (b.beamState === 'cool' || b.beamState === 'shoot') {
     b.beamAngle += BEAM_SPIN_SPEED;
+  } else if (b.beamState === 'skill_aim') {
+    const enemy = findClosestEnemy(b);
+    if (enemy) {
+      b.skillBeamAngle = Math.atan2(enemy.y - b.y, enemy.x - b.x);
+      b.beamAngle = b.skillBeamAngle;
+    }
   }
 
   const elapsed = now - b.beamStateStart;
-  // State transitions
-  if (b.beamState === 'shoot' && elapsed >= BEAM_SHOOT_DURATION) {
+  if (b.beamState === 'cool' && elapsed >= BEAM_COOL_DURATION) {
+    b.beamState = 'shoot';
+    b.beamStateStart = now;
+  } else if (b.beamState === 'shoot' && elapsed >= BEAM_SHOOT_DURATION) {
     b.beamCharge += 1;
     if (b.beamCharge >= 5) {
       const enemy = findClosestEnemy(b);
       b.skillBeamAngle = enemy ? Math.atan2(enemy.y - b.y, enemy.x - b.x) : b.beamAngle;
       b.beamAngle = b.skillBeamAngle;
-      b.beamState = 'skill';
+      b.beamState = 'skill_aim';
       b.beamCharge = 0;
     } else {
       b.beamState = 'cool';
     }
     b.beamStateStart = now;
-  } else if (b.beamState === 'cool' && elapsed >= BEAM_COOL_DURATION) {
-    b.beamState = 'shoot';
+  } else if (b.beamState === 'skill_aim' && elapsed >= BEAM_SKILL_AIM_DURATION) {
+    b.beamState = 'skill_fire';
     b.beamStateStart = now;
-  } else if (b.beamState === 'skill' && elapsed >= BEAM_SKILL_DURATION) {
+  } else if (b.beamState === 'skill_fire' && elapsed >= BEAM_SKILL_DURATION) {
     b.beamState = 'cool';
     b.beamStateStart = now;
     const a = Math.random() * Math.PI * 2;
@@ -1721,18 +2231,18 @@ function updateBeamBall(b, now) {
     b.vy = Math.sin(a) * SPEED;
   }
 
-  // Stop ball during skill
-  if (b.beamState === 'skill') {
+  // Stop ball during the entire skill (aim + fire)
+  if (b.beamState === 'skill_aim' || b.beamState === 'skill_fire') {
     b.vx = 0;
     b.vy = 0;
   }
 
-  // Damage tick during shoot or skill
-  if (b.beamState === 'shoot' || b.beamState === 'skill') {
+  // Damage tick during shoot or skill_fire
+  if (b.beamState === 'shoot' || b.beamState === 'skill_fire') {
     applyBeamDamage(b, now);
   }
 
-  // Charge bar (smooth fill — fractional during shoot, flat during cool, 0 during skill)
+  // Charge bar fractional fill during shoot
   let display = b.beamCharge;
   if (b.beamState === 'shoot') {
     display += Math.min(1, (now - b.beamStateStart) / BEAM_SHOOT_DURATION);
@@ -1740,25 +2250,25 @@ function updateBeamBall(b, now) {
   b.charge = Math.min(5, display);
 }
 
-function drawLaserBeam(b, angle, halfWidth) {
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
+function drawLaserBeamSeg(seg) {
+  const cos = Math.cos(seg.angle);
+  const sin = Math.sin(seg.angle);
   let dist = Infinity;
-  if (cos >  0.001) dist = Math.min(dist, (W - b.x) / cos);
-  if (cos < -0.001) dist = Math.min(dist, -b.x / cos);
-  if (sin >  0.001) dist = Math.min(dist, (H - b.y) / sin);
-  if (sin < -0.001) dist = Math.min(dist, -b.y / sin);
-  const len = Math.max(0, dist - b.radius);
-
+  if (cos >  0.001) dist = Math.min(dist, (W - seg.x) / cos);
+  if (cos < -0.001) dist = Math.min(dist, -seg.x / cos);
+  if (sin >  0.001) dist = Math.min(dist, (H - seg.y) / sin);
+  if (sin < -0.001) dist = Math.min(dist, -seg.y / sin);
+  const len = Math.max(0, dist);
+  const halfWidth = seg.halfWidth;
   aCtx.save();
-  aCtx.translate(b.x, b.y);
-  aCtx.rotate(angle);
+  aCtx.translate(seg.x, seg.y);
+  aCtx.rotate(seg.angle);
   aCtx.fillStyle = 'rgba(255, 80, 80, 0.30)';
-  aCtx.fillRect(b.radius, -halfWidth * 1.6, len, halfWidth * 3.2);
+  aCtx.fillRect(0, -halfWidth * 1.6, len, halfWidth * 3.2);
   aCtx.fillStyle = '#ff4040';
-  aCtx.fillRect(b.radius, -halfWidth, len, halfWidth * 2);
+  aCtx.fillRect(0, -halfWidth, len, halfWidth * 2);
   aCtx.fillStyle = 'rgba(255, 230, 230, 0.85)';
-  aCtx.fillRect(b.radius, -halfWidth * 0.4, len, halfWidth * 0.8);
+  aCtx.fillRect(0, -halfWidth * 0.4, len, halfWidth * 0.8);
   aCtx.restore();
 }
 
@@ -1766,12 +2276,1021 @@ function drawBeamEffects() {
   for (const b of balls) {
     if (b.type.id !== 'beam') continue;
     if (b.hp <= 0) continue;
-    if (b.beamState === 'shoot') {
-      drawLaserBeam(b, b.beamAngle, BEAM_LASER_HALF_W);
-      drawLaserBeam(b, b.beamAngle + Math.PI, BEAM_LASER_HALF_W);
-    } else if (b.beamState === 'skill') {
-      drawLaserBeam(b, b.skillBeamAngle, BEAM_BIG_HALF_W);
+    for (const seg of getBeamSegments(b)) drawLaserBeamSeg(seg);
+  }
+}
+
+function handleTripWireBounce(b, now, ax, ay) {
+  if (b.tripState === 'idle') {
+    if (now < b.tripCooldownEnd) return;
+    b.tripAnchors = [{ x: ax, y: ay }];
+    b.tripState = b.superReady ? 'super_setting' : 'setting';
+  } else if (b.tripState === 'setting') {
+    const a = b.tripAnchors[0];
+    traps.push({
+      x1: a.x, y1: a.y, x2: ax, y2: ay,
+      damage: TRIP_TRAP_DAMAGE, knockback: false, team: b.team,
+    });
+    b.tripState = 'idle';
+    b.tripAnchors = [];
+    b.tripCooldownEnd = now + TRIP_COOLDOWN_MS;
+    b.trapsPlaced += 1;
+    if (b.trapsPlaced >= 5) b.superReady = true;
+  } else if (b.tripState === 'super_setting') {
+    b.tripAnchors.push({ x: ax, y: ay });
+    if (b.tripAnchors.length >= 4) {
+      // Fan: 3 start points all share the 4th anchor as the end point
+      const end = b.tripAnchors[3];
+      for (let i = 0; i < 3; i++) {
+        const start = b.tripAnchors[i];
+        traps.push({
+          x1: start.x, y1: start.y, x2: end.x, y2: end.y,
+          damage: TRIP_SUPER_DAMAGE, knockback: true, team: b.team,
+        });
+      }
+      b.tripState = 'idle';
+      b.tripAnchors = [];
+      b.tripCooldownEnd = now + TRIP_COOLDOWN_MS;
+      b.superReady = false;
+      b.trapsPlaced = 0;
     }
+  }
+}
+
+function updateTripWire(b) {
+  b.charge = Math.min(b.type.maxCharge, b.trapsPlaced);
+}
+
+function updateTraps(now) {
+  for (let i = traps.length - 1; i >= 0; i--) {
+    const trap = traps[i];
+    let triggered = false;
+    for (const ball of balls) {
+      if (ball.team === trap.team) continue;
+      if (ball.hp <= 0) continue;
+      const dist = pointToSegmentDist(ball.x, ball.y, trap.x1, trap.y1, trap.x2, trap.y2);
+      if (dist < ball.radius + 4) {
+        if (tryHitBall(ball, trap.damage, trap.team, now)) {
+          hitFlashFrames = 6;
+          if (trap.knockback) {
+            const dx = trap.x2 - trap.x1, dy = trap.y2 - trap.y1;
+            const segLen2 = dx*dx + dy*dy || 1;
+            let t = ((ball.x - trap.x1) * dx + (ball.y - trap.y1) * dy) / segLen2;
+            t = Math.max(0, Math.min(1, t));
+            const cx = trap.x1 + t * dx;
+            const cy = trap.y1 + t * dy;
+            const pdx = ball.x - cx, pdy = ball.y - cy;
+            const pdist = Math.hypot(pdx, pdy) || 1;
+            ball.vx += pdx / pdist * TRIP_SUPER_KB;
+            ball.vy += pdy / pdist * TRIP_SUPER_KB;
+            const m = Math.hypot(ball.vx, ball.vy);
+            const max = SPEED * 5;
+            if (m > max) {
+              ball.vx = ball.vx / m * max;
+              ball.vy = ball.vy / m * max;
+            }
+          }
+        }
+        triggered = true;
+        break;
+      }
+    }
+    if (triggered) traps.splice(i, 1);
+  }
+}
+
+function drawTraps() {
+  for (const trap of traps) {
+    aCtx.strokeStyle = trap.knockback ? '#ff4444' : '#ffffff';
+    aCtx.lineWidth = trap.knockback ? 3 : 2;
+    aCtx.beginPath();
+    aCtx.moveTo(trap.x1, trap.y1);
+    aCtx.lineTo(trap.x2, trap.y2);
+    aCtx.stroke();
+    aCtx.fillStyle = trap.knockback ? '#ff4444' : '#ffffff';
+    aCtx.beginPath(); aCtx.arc(trap.x1, trap.y1, 3, 0, Math.PI * 2); aCtx.fill();
+    aCtx.beginPath(); aCtx.arc(trap.x2, trap.y2, 3, 0, Math.PI * 2); aCtx.fill();
+  }
+}
+
+function drawPendingStrings() {
+  for (const b of balls) {
+    if (b.type.id !== 'trip' || b.hp <= 0) continue;
+    if (b.tripState !== 'setting' && b.tripState !== 'super_setting') continue;
+    const isRed = b.tripState === 'super_setting';
+    aCtx.save();
+    aCtx.strokeStyle = isRed ? 'rgba(255, 68, 68, 0.75)' : 'rgba(255, 255, 255, 0.75)';
+    aCtx.lineWidth = 2;
+    aCtx.setLineDash([4, 3]);
+    if (isRed) {
+      // Fan: every start anchor → current ball position
+      for (const an of b.tripAnchors) {
+        aCtx.beginPath();
+        aCtx.moveTo(an.x, an.y);
+        aCtx.lineTo(b.x, b.y);
+        aCtx.stroke();
+      }
+    } else if (b.tripAnchors.length > 0) {
+      // Normal: single string anchor → ball
+      const last = b.tripAnchors[0];
+      aCtx.beginPath();
+      aCtx.moveTo(last.x, last.y);
+      aCtx.lineTo(b.x, b.y);
+      aCtx.stroke();
+    }
+    aCtx.setLineDash([]);
+    aCtx.fillStyle = isRed ? '#ff4444' : '#ffffff';
+    for (const an of b.tripAnchors) {
+      aCtx.beginPath();
+      aCtx.arc(an.x, an.y, 3, 0, Math.PI * 2);
+      aCtx.fill();
+    }
+    aCtx.restore();
+  }
+}
+
+function spawnRegularMace(b) {
+  const enemy = findClosestEnemy(b);
+  const tx = enemy ? enemy.x : Math.random() * W;
+  const ty = enemy ? enemy.y : Math.random() * H;
+  const dx = tx - b.x, dy = ty - b.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  maces.push({
+    x: b.x, y: b.y,
+    vx: dx / dist * MACE_SPEED,
+    vy: dy / dist * MACE_SPEED,
+    team: b.team,
+    ownerBall: b,
+    state: 'flying',
+    targetX: tx, targetY: ty,
+    lastHit: 0,
+    isGold: false,
+    parkUntil: 0,
+  });
+}
+
+function spawnGoldenMaces(b) {
+  for (let i = 0; i < 7; i++) {
+    const tx = 50 + Math.random() * (W - 100);
+    const ty = 50 + Math.random() * (H - 100);
+    const dx = tx - b.x, dy = ty - b.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    maces.push({
+      x: b.x, y: b.y,
+      vx: dx / dist * MACE_SPEED,
+      vy: dy / dist * MACE_SPEED,
+      team: b.team,
+      ownerBall: b,
+      state: 'flying',
+      targetX: tx, targetY: ty,
+      lastHit: 0,
+      isGold: true,
+      parkUntil: 0,
+    });
+  }
+}
+
+function spawnSpikesFromMace(mace) {
+  const baseAngle = Math.random() * Math.PI * 2;
+  for (let i = 0; i < 5; i++) {
+    const angle = baseAngle + i * (Math.PI * 2 / 5);
+    spikes.push({
+      x: mace.x, y: mace.y,
+      vx: Math.cos(angle) * GOLDEN_SPIKE_SPEED,
+      vy: Math.sin(angle) * GOLDEN_SPIKE_SPEED,
+      team: mace.team,
+      damage: GOLDEN_SPIKE_DAMAGE,
+      spawnTime: performance.now(),
+    });
+  }
+}
+
+function dealMaceHit(m, ball, damage, now) {
+  const dx = ball.x - m.x, dy = ball.y - m.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  if (tryHitBall(ball, damage, m.team, now)) {
+    hitFlashFrames = 6;
+    ball.vx += dx / dist * MACE_KNOCKBACK;
+    ball.vy += dy / dist * MACE_KNOCKBACK;
+    const speed = Math.hypot(ball.vx, ball.vy);
+    const max = SPEED * 4;
+    if (speed > max) {
+      ball.vx = ball.vx / speed * max;
+      ball.vy = ball.vy / speed * max;
+    }
+  }
+}
+
+function updateMaces(now) {
+  for (let i = maces.length - 1; i >= 0; i--) {
+    const m = maces[i];
+    if (m.state === 'flying') {
+      m.x += m.vx;
+      m.y += m.vy;
+      const ddx = m.targetX - m.x, ddy = m.targetY - m.y;
+      if (Math.hypot(ddx, ddy) < MACE_SPEED) {
+        m.x = m.targetX; m.y = m.targetY;
+        m.vx = 0; m.vy = 0;
+        if (m.isGold) {
+          // landing AoE
+          for (const ball of balls) {
+            if (ball.team === m.team) continue;
+            if (ball.hp <= 0) continue;
+            const dx = ball.x - m.x, dy = ball.y - m.y;
+            const r = ball.radius + MACE_RADIUS;
+            if (dx*dx + dy*dy < r*r) {
+              dealMaceHit(m, ball, GOLDEN_LANDING_DAMAGE, now);
+            }
+          }
+          m.lastHit = now; // start cooldown so passive contact doesn't double-tap
+          spawnSpikesFromMace(m);
+          m.state = 'parked';
+          m.parkUntil = now + GOLDEN_PARK_DURATION_MS;
+        } else {
+          m.state = 'parked';
+        }
+      }
+    } else if (m.state === 'returning') {
+      const owner = m.ownerBall;
+      if (!owner || owner.hp <= 0) {
+        maces.splice(i, 1);
+        continue;
+      }
+      const dx = owner.x - m.x, dy = owner.y - m.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < owner.radius + MACE_RADIUS) {
+        maces.splice(i, 1);
+        continue;
+      }
+      m.vx = dx / dist * MACE_SPEED;
+      m.vy = dy / dist * MACE_SPEED;
+      m.x += m.vx; m.y += m.vy;
+    }
+
+    // Damage on enemy contact (state-dependent value)
+    let damage = 0;
+    if (!m.isGold) {
+      damage = MACE_DAMAGE;
+    } else if (m.state === 'returning') {
+      damage = GOLDEN_PULL_DAMAGE;
+    } else if (m.state === 'parked') {
+      damage = GOLDEN_LANDING_DAMAGE;
+    }
+    if (damage > 0 && now - m.lastHit >= MACE_HIT_COOLDOWN) {
+      for (const ball of balls) {
+        if (ball.team === m.team) continue;
+        if (ball.hp <= 0) continue;
+        const dx = ball.x - m.x, dy = ball.y - m.y;
+        const r = ball.radius + MACE_RADIUS;
+        if (dx*dx + dy*dy < r*r) {
+          dealMaceHit(m, ball, damage, now);
+          m.lastHit = now;
+          break;
+        }
+      }
+    }
+  }
+}
+
+function updateSpikes(now) {
+  for (let i = spikes.length - 1; i >= 0; i--) {
+    const s = spikes[i];
+    s.x += s.vx;
+    s.y += s.vy;
+    // Despawn only when touching the arena border
+    if (s.x <= 0 || s.x >= W || s.y <= 0 || s.y >= H) {
+      spikes.splice(i, 1);
+      continue;
+    }
+    let hit = false;
+    for (const ball of balls) {
+      if (ball.team === s.team) continue;
+      if (ball.hp <= 0) continue;
+      const dx = ball.x - s.x, dy = ball.y - s.y;
+      const r = ball.radius + SPIKE_RADIUS;
+      if (dx*dx + dy*dy < r*r) {
+        if (tryHitBall(ball, s.damage ?? GOLDEN_SPIKE_DAMAGE, s.team, now)) {
+          hitFlashFrames = 4;
+          const sp = Math.hypot(s.vx, s.vy) || 1;
+          ball.vx += s.vx / sp * MACE_KNOCKBACK;
+          ball.vy += s.vy / sp * MACE_KNOCKBACK;
+          const m = Math.hypot(ball.vx, ball.vy);
+          const max = SPEED * 4;
+          if (m > max) {
+            ball.vx = ball.vx / m * max;
+            ball.vy = ball.vy / m * max;
+          }
+        }
+        hit = true;
+        break;
+      }
+    }
+    if (hit) spikes.splice(i, 1);
+  }
+}
+
+function drawMaceShape(x, y, isGold) {
+  aCtx.save();
+  aCtx.translate(x, y);
+  const main = isGold ? '#ddb83d' : '#aaaaaa';
+  const dark = isGold ? '#8b6f1c' : '#444';
+  aCtx.fillStyle = dark;
+  aCtx.strokeStyle = '#222';
+  aCtx.lineWidth = 1;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const innerR = MACE_RADIUS * 0.95;
+    const outerR = MACE_RADIUS * 1.5;
+    const halfWidth = 0.18;
+    aCtx.beginPath();
+    aCtx.moveTo(Math.cos(a - halfWidth) * innerR, Math.sin(a - halfWidth) * innerR);
+    aCtx.lineTo(Math.cos(a) * outerR, Math.sin(a) * outerR);
+    aCtx.lineTo(Math.cos(a + halfWidth) * innerR, Math.sin(a + halfWidth) * innerR);
+    aCtx.closePath();
+    aCtx.fill();
+    aCtx.stroke();
+  }
+  aCtx.fillStyle = main;
+  aCtx.beginPath();
+  aCtx.arc(0, 0, MACE_RADIUS, 0, Math.PI * 2);
+  aCtx.fill();
+  aCtx.stroke();
+  aCtx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+  aCtx.beginPath();
+  aCtx.arc(-MACE_RADIUS * 0.3, -MACE_RADIUS * 0.3, MACE_RADIUS * 0.3, 0, Math.PI * 2);
+  aCtx.fill();
+  aCtx.restore();
+}
+
+function drawMaces() {
+  for (const m of maces) {
+    if (m.ownerBall && m.ownerBall.hp > 0) {
+      aCtx.strokeStyle = m.isGold ? 'rgba(220, 180, 50, 0.55)' : 'rgba(180, 180, 180, 0.55)';
+      aCtx.lineWidth = 2;
+      aCtx.setLineDash([3, 2]);
+      aCtx.beginPath();
+      aCtx.moveTo(m.ownerBall.x, m.ownerBall.y);
+      aCtx.lineTo(m.x, m.y);
+      aCtx.stroke();
+      aCtx.setLineDash([]);
+    }
+    drawMaceShape(m.x, m.y, m.isGold);
+  }
+}
+
+function drawSpikes() {
+  for (const s of spikes) {
+    aCtx.save();
+    aCtx.translate(s.x, s.y);
+    aCtx.rotate(Math.atan2(s.vy, s.vx));
+    aCtx.fillStyle = '#ddb83d';
+    aCtx.strokeStyle = '#3a2c10';
+    aCtx.lineWidth = 1;
+    aCtx.beginPath();
+    aCtx.moveTo(8, 0);
+    aCtx.lineTo(-4, -3);
+    aCtx.lineTo(-4, 3);
+    aCtx.closePath();
+    aCtx.fill();
+    aCtx.stroke();
+    aCtx.restore();
+  }
+}
+
+function updateMaceBall(b, now) {
+  if (b.lastMaceTime === 0) b.lastMaceTime = now;
+  b.charge = b.bar2;
+
+  if (b.inSkill) {
+    const ownGold = maces.filter(m => m.ownerBall === b && m.isGold);
+    if (b.skillState === 'throwing') {
+      if (ownGold.length > 0 && ownGold.every(m => m.state !== 'flying')) {
+        b.skillState = 'waiting';
+        b.skillNextAction = now + GOLDEN_SKILL_COOLDOWN_MS;
+      }
+    } else if (b.skillState === 'waiting') {
+      if (now >= b.skillNextAction) {
+        b.bar2 = Math.max(0, b.bar2 - 1); // step the skill bar down
+        if (b.skillThrowsRemaining > 0) {
+          spawnGoldenMaces(b);
+          b.skillThrowsRemaining -= 1;
+          b.skillState = 'throwing';
+        } else {
+          for (const m of ownGold) m.state = 'returning';
+          b.skillState = 'pulling';
+        }
+      }
+    } else if (b.skillState === 'pulling') {
+      if (ownGold.length === 0) {
+        b.inSkill = false;
+        b.skillState = 'idle';
+        b.bar1 = 0;
+        b.bar2 = 0; // final step → 0
+        b.lastMaceTime = now;
+      }
+    }
+    return;
+  }
+
+  if (now - b.lastMaceTime < MACE_INTERVAL_MS) return;
+  b.lastMaceTime = now;
+
+  if (b.bar2 >= 3) {
+    b.inSkill = true;
+    b.skillState = 'throwing';
+    b.skillThrowsRemaining = 1; // initial throw + 1 more = 2 batches total
+    spawnGoldenMaces(b);
+    b.bar2 = Math.max(0, b.bar2 - 1); // 1st step: decrement on first throw
+    return;
+  }
+
+  if (b.bar1 >= 2) {
+    // Pull all own regular maces
+    for (const m of maces) {
+      if (m.ownerBall === b && !m.isGold && m.state !== 'returning') {
+        m.state = 'returning';
+      }
+    }
+    b.bar2 += 1;
+    b.bar1 = 0;
+  } else {
+    spawnRegularMace(b);
+    b.bar1 += 1;
+  }
+}
+
+function orbitPos(o) {
+  if (o.orbiting) {
+    const r = o.ownerBall.radius * o.radiusMult;
+    return { x: o.ownerBall.x + Math.cos(o.angle) * r, y: o.ownerBall.y + Math.sin(o.angle) * r };
+  }
+  return { x: o.x, y: o.y };
+}
+
+function spawnOrbit(owner, type, now) {
+  orbits.push({
+    type,
+    ownerBall: owner,
+    team: owner.team,
+    angle: Math.random() * Math.PI * 2,
+    orbiting: true,
+    radiusMult: 0, // emerges from the owner and grows out to ORBIT_RING_MULT
+    spawnTime: now,
+    lastShotTime: now,
+    lastTileTime: now,
+    homingStartTime: 0,
+    x: 0, y: 0, vx: 0, vy: 0,
+  });
+}
+
+function spawnSkillOrbits(b, now) {
+  const types = ['spiky', 'gloomy', 'homing'];
+  for (let i = 0; i < SKILL_ORBIT_COUNT; i++) {
+    spawnOrbit(b, types[Math.floor(Math.random() * types.length)], now);
+  }
+}
+
+function updateOrbitBall(b, now) {
+  if (b.orbitChargeUpdate === 0) b.orbitChargeUpdate = now;
+  if (b.lastOrbitSpawn === 0) b.lastOrbitSpawn = now;
+  // Auto-charge
+  const dt = now - b.orbitChargeUpdate;
+  b.charge = Math.min(b.type.maxCharge, b.charge + ORBIT_CHARGE_PER_SEC * dt / 1000);
+  b.orbitChargeUpdate = now;
+  // Spawn 2 normal orbits per second
+  if (now - b.lastOrbitSpawn >= ORBIT_SPAWN_INTERVAL_MS) {
+    spawnOrbit(b, 'normal', now);
+    spawnOrbit(b, 'normal', now);
+    b.lastOrbitSpawn = now;
+  }
+  // Skill at full charge
+  if (b.charge >= b.type.maxCharge) {
+    spawnSkillOrbits(b, now);
+    b.charge = 0;
+  }
+}
+
+function updateOrbits(now) {
+  for (let i = orbits.length - 1; i >= 0; i--) {
+    const o = orbits[i];
+    const owner = o.ownerBall;
+    if (!owner || owner.hp <= 0) {
+      orbits.splice(i, 1);
+      continue;
+    }
+    // 5-second lifetime in the orbit ring (homing transitions instead of despawning)
+    if (o.orbiting && o.type !== 'homing' && now - o.spawnTime >= ORBIT_LIFETIME_MS) {
+      orbits.splice(i, 1);
+      continue;
+    }
+    // Movement
+    if (o.orbiting) {
+      if (o.radiusMult < ORBIT_RING_MULT) {
+        o.radiusMult = Math.min(ORBIT_RING_MULT, o.radiusMult + ORBIT_GROW_RATE);
+      }
+      o.angle += ORBIT_ROT_SPEED;
+      // Homing transition for homing-type after 5s in orbit
+      if (o.type === 'homing' && now - o.spawnTime >= HOMING_ORBIT_TIME_MS) {
+        const pos = orbitPos(o);
+        o.x = pos.x; o.y = pos.y;
+        const enemy = findClosestEnemy(owner);
+        if (enemy) {
+          const dx = enemy.x - o.x, dy = enemy.y - o.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          o.vx = dx / dist * HOMING_SPEED;
+          o.vy = dy / dist * HOMING_SPEED;
+        } else {
+          o.vx = 0; o.vy = 0;
+        }
+        o.orbiting = false;
+        o.homingStartTime = now;
+      }
+    } else {
+      // Detached homing
+      const enemy = findClosestEnemy(owner);
+      if (enemy && now - o.homingStartTime < HOMING_DURATION_MS) {
+        const tx = enemy.x - o.x, ty = enemy.y - o.y;
+        const targetAngle = Math.atan2(ty, tx);
+        const currentAngle = Math.atan2(o.vy, o.vx);
+        let delta = targetAngle - currentAngle;
+        while (delta >  Math.PI) delta -= 2 * Math.PI;
+        while (delta < -Math.PI) delta += 2 * Math.PI;
+        const turn = Math.sign(delta) * Math.min(Math.abs(delta), HOMING_TURN_RATE);
+        const newAngle = currentAngle + turn;
+        o.vx = Math.cos(newAngle) * HOMING_SPEED;
+        o.vy = Math.sin(newAngle) * HOMING_SPEED;
+      }
+      o.x += o.vx; o.y += o.vy;
+      // Despawn only when leaving the arena. After homing duration ends, the steering
+      // condition above stops re-aiming and the orbit drifts in a straight line.
+      if (o.x < -20 || o.x > W + 20 || o.y < -20 || o.y > H + 20) {
+        orbits.splice(i, 1);
+        continue;
+      }
+    }
+
+    // Type abilities (orbit-bound)
+    if (o.orbiting) {
+      if (o.type === 'spiky' && now - o.lastShotTime >= SPIKY_SHOOT_INTERVAL_MS) {
+        const p = orbitPos(o);
+        const baseAngle = Math.random() * Math.PI * 2;
+        for (let j = 0; j < SPIKY_SHOOT_COUNT; j++) {
+          const ang = baseAngle + j * (Math.PI * 2 / SPIKY_SHOOT_COUNT);
+          spikes.push({
+            x: p.x, y: p.y,
+            vx: Math.cos(ang) * GOLDEN_SPIKE_SPEED,
+            vy: Math.sin(ang) * GOLDEN_SPIKE_SPEED,
+            team: o.team,
+            damage: ORBIT_SPIKE_DAMAGE,
+            spawnTime: now,
+          });
+        }
+        o.lastShotTime = now;
+      }
+      if (o.type === 'gloomy' && now - o.lastTileTime >= GLOOMY_TILE_INTERVAL_MS) {
+        const p = orbitPos(o);
+        gloomTiles.push({ x: p.x, y: p.y, team: o.team, spawnTime: now });
+        o.lastTileTime = now;
+      }
+    }
+
+    // Damage check
+    const pos = orbitPos(o);
+    let hit = false;
+    for (const ball of balls) {
+      if (ball.team === o.team) continue;
+      if (ball.hp <= 0) continue;
+      const dx = ball.x - pos.x, dy = ball.y - pos.y;
+      const r = ball.radius + ORBIT_BALL_RADIUS;
+      if (dx*dx + dy*dy < r*r) {
+        let damage = ORBIT_DAMAGE_NORMAL;
+        if (o.type === 'spiky')  damage = ORBIT_DAMAGE_SPIKY;
+        else if (o.type === 'gloomy') damage = ORBIT_DAMAGE_GLOOMY;
+        else if (o.type === 'homing') damage = o.orbiting ? ORBIT_DAMAGE_HOMING_ORBIT : ORBIT_DAMAGE_HOMING_FLY;
+        if (tryHitBall(ball, damage, o.team, now)) hitFlashFrames = 4;
+        hit = true;
+        break;
+      }
+    }
+    if (hit) orbits.splice(i, 1);
+  }
+}
+
+function updateGloomTiles(now) {
+  for (let i = gloomTiles.length - 1; i >= 0; i--) {
+    const t = gloomTiles[i];
+    if (now - t.spawnTime >= GLOOMY_TILE_LIFETIME_MS) {
+      gloomTiles.splice(i, 1);
+      continue;
+    }
+    for (const ball of balls) {
+      if (ball.team === t.team) continue;
+      if (ball.hp <= 0) continue;
+      const dx = ball.x - t.x, dy = ball.y - t.y;
+      const r = ball.radius + GLOOMY_TILE_RADIUS;
+      if (dx*dx + dy*dy < r*r) {
+        ball.slowedUntil = Math.max(ball.slowedUntil || 0, now + GLOOMY_SLOW_DURATION_MS);
+      }
+    }
+  }
+}
+
+function drawOrbitProjectile(x, y, type) {
+  aCtx.save();
+  aCtx.translate(x, y);
+  if (type === 'normal') {
+    aCtx.fillStyle = '#ffffff';
+    aCtx.strokeStyle = '#888';
+    aCtx.lineWidth = 1;
+    aCtx.beginPath(); aCtx.arc(0, 0, ORBIT_BALL_RADIUS, 0, Math.PI * 2); aCtx.fill(); aCtx.stroke();
+  } else if (type === 'spiky') {
+    aCtx.fillStyle = '#999';
+    aCtx.strokeStyle = '#333';
+    aCtx.lineWidth = 1;
+    aCtx.beginPath(); aCtx.arc(0, 0, ORBIT_BALL_RADIUS, 0, Math.PI * 2); aCtx.fill(); aCtx.stroke();
+    aCtx.strokeStyle = '#555';
+    aCtx.lineWidth = 1.5;
+    for (let i = 0; i < 6; i++) {
+      const a = i * (Math.PI * 2 / 6);
+      aCtx.beginPath();
+      aCtx.moveTo(Math.cos(a) * ORBIT_BALL_RADIUS, Math.sin(a) * ORBIT_BALL_RADIUS);
+      aCtx.lineTo(Math.cos(a) * (ORBIT_BALL_RADIUS + 4), Math.sin(a) * (ORBIT_BALL_RADIUS + 4));
+      aCtx.stroke();
+    }
+  } else if (type === 'gloomy') {
+    aCtx.fillStyle = '#5a3a7a';
+    aCtx.strokeStyle = '#2a1a3a';
+    aCtx.lineWidth = 1;
+    aCtx.beginPath(); aCtx.arc(0, 0, ORBIT_BALL_RADIUS + 1, 0, Math.PI * 2); aCtx.fill(); aCtx.stroke();
+    aCtx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    aCtx.beginPath(); aCtx.arc(0, 0, ORBIT_BALL_RADIUS * 0.5, 0, Math.PI * 2); aCtx.fill();
+  } else if (type === 'homing') {
+    aCtx.fillStyle = '#bbb';
+    aCtx.strokeStyle = '#333';
+    aCtx.lineWidth = 1;
+    aCtx.beginPath(); aCtx.arc(0, 0, ORBIT_BALL_RADIUS, 0, Math.PI * 2); aCtx.fill(); aCtx.stroke();
+    aCtx.fillStyle = '#777';
+    aCtx.beginPath(); aCtx.arc(-2, -1, 1.5, 0, Math.PI * 2); aCtx.fill();
+    aCtx.beginPath(); aCtx.arc( 2,  1.5, 1, 0, Math.PI * 2); aCtx.fill();
+  }
+  aCtx.restore();
+}
+
+function drawOrbits() {
+  for (const o of orbits) {
+    const pos = orbitPos(o);
+    drawOrbitProjectile(pos.x, pos.y, o.type);
+  }
+}
+
+function drawGloomTiles(now) {
+  for (const t of gloomTiles) {
+    const age = now - t.spawnTime;
+    let fade = 1;
+    if (age < 300) fade = age / 300;
+    else if (age > GLOOMY_TILE_LIFETIME_MS - 500) fade = Math.max(0, (GLOOMY_TILE_LIFETIME_MS - age) / 500);
+    aCtx.save();
+    aCtx.globalAlpha = 0.3 * fade;
+    aCtx.fillStyle = '#5a3a7a';
+    aCtx.beginPath();
+    aCtx.arc(t.x, t.y, GLOOMY_TILE_RADIUS, 0, Math.PI * 2);
+    aCtx.fill();
+    aCtx.restore();
+  }
+}
+
+function applyMeteorBurn(target, sourceTeam, now) {
+  target.meteorBurnUntil = now + METEOR_BURN_DURATION_MS;
+  if (!target.meteorBurnLastTick || target.meteorBurnLastTick < now - METEOR_BURN_TICK_MS) {
+    target.meteorBurnLastTick = now;
+  }
+  target.meteorBurnSourceTeam = sourceTeam;
+}
+
+function spawnMeteorTrail(b) {
+  for (let i = 0; i < 2; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const off = b.radius * (0.4 + Math.random() * 0.4);
+    particles.push({
+      x: b.x + Math.cos(a) * off,
+      y: b.y + Math.sin(a) * off,
+      vx: -b.vx * 0.2 + (Math.random() - 0.5) * 0.6,
+      vy: -b.vy * 0.2 + (Math.random() - 0.5) * 0.6,
+      size: 5 + Math.random() * 4,
+      color: Math.random() < 0.5 ? '#ff5522' : '#ffaa44',
+      life: 1.0,
+      decay: 0.04 + Math.random() * 0.02,
+    });
+  }
+}
+
+function spawnGiantMeteor(b, now) {
+  fallingMeteors.push({
+    startX: W / 2 - 200,
+    startY: -200,
+    targetX: W / 2,
+    targetY: H / 2,
+    x: W / 2 - 200,
+    y: -200,
+    spawnTime: now,
+    team: b.team,
+  });
+}
+
+function updateFallingMeteors(now) {
+  for (let i = fallingMeteors.length - 1; i >= 0; i--) {
+    const fm = fallingMeteors[i];
+    const t = (now - fm.spawnTime) / METEOR_FALL_DURATION_MS;
+    if (t >= 1) {
+      fm.x = fm.targetX;
+      fm.y = fm.targetY;
+      // AoE damage
+      for (const ball of balls) {
+        if (ball.team === fm.team) continue;
+        if (ball.hp <= 0) continue;
+        const dx = ball.x - fm.x, dy = ball.y - fm.y;
+        const r = ball.radius + METEOR_GIANT_AOE_RADIUS;
+        if (dx*dx + dy*dy < r*r) {
+          if (tryHitBall(ball, METEOR_GIANT_DAMAGE, fm.team, now)) {
+            hitFlashFrames = 8;
+          }
+        }
+      }
+      // Spawn 10 pieces in random directions
+      const baseAngle = Math.random() * Math.PI * 2;
+      for (let j = 0; j < METEOR_PIECE_COUNT; j++) {
+        const ang = baseAngle + (j / METEOR_PIECE_COUNT) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+        meteorPieces.push({
+          x: fm.x, y: fm.y,
+          vx: Math.cos(ang) * METEOR_PIECE_SPEED,
+          vy: Math.sin(ang) * METEOR_PIECE_SPEED,
+          team: fm.team,
+          wallBounces: 0,
+        });
+      }
+      fallingMeteors.splice(i, 1);
+      continue;
+    }
+    fm.x = fm.startX + (fm.targetX - fm.startX) * t;
+    fm.y = fm.startY + (fm.targetY - fm.startY) * t;
+    // Trail particles
+    for (let j = 0; j < 3; j++) {
+      particles.push({
+        x: fm.x + (Math.random() - 0.5) * 30,
+        y: fm.y + (Math.random() - 0.5) * 30,
+        vx: (Math.random() - 0.5) * 1,
+        vy: (Math.random() - 0.5) * 1,
+        size: 6 + Math.random() * 5,
+        color: Math.random() < 0.5 ? '#ff5522' : '#ffaa44',
+        life: 1.0,
+        decay: 0.04 + Math.random() * 0.02,
+      });
+    }
+  }
+}
+
+function updateMeteorPieces(now) {
+  for (let i = meteorPieces.length - 1; i >= 0; i--) {
+    const p = meteorPieces[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    let wallHit = false;
+    if (p.x - METEOR_PIECE_RADIUS < 0)     { p.x = METEOR_PIECE_RADIUS;     p.vx =  Math.abs(p.vx); wallHit = true; }
+    if (p.x + METEOR_PIECE_RADIUS > W)     { p.x = W - METEOR_PIECE_RADIUS; p.vx = -Math.abs(p.vx); wallHit = true; }
+    if (p.y - METEOR_PIECE_RADIUS < 0)     { p.y = METEOR_PIECE_RADIUS;     p.vy =  Math.abs(p.vy); wallHit = true; }
+    if (p.y + METEOR_PIECE_RADIUS > H)     { p.y = H - METEOR_PIECE_RADIUS; p.vy = -Math.abs(p.vy); wallHit = true; }
+    if (wallHit) {
+      p.wallBounces += 1;
+      if (p.wallBounces > 2) {
+        meteorPieces.splice(i, 1);
+        continue;
+      }
+    }
+    let hit = false;
+    for (const ball of balls) {
+      if (ball.team === p.team) continue;
+      if (ball.hp <= 0) continue;
+      const dx = ball.x - p.x, dy = ball.y - p.y;
+      const r = ball.radius + METEOR_PIECE_RADIUS;
+      if (dx*dx + dy*dy < r*r) {
+        if (tryHitBall(ball, METEOR_PIECE_DAMAGE, p.team, now)) {
+          hitFlashFrames = 6;
+        }
+        hit = true;
+        break;
+      }
+    }
+    if (hit) meteorPieces.splice(i, 1);
+  }
+}
+
+function drawIrregularRock(x, y, r, color, points) {
+  aCtx.save();
+  aCtx.translate(x, y);
+  aCtx.fillStyle = color;
+  aCtx.strokeStyle = '#552211';
+  aCtx.lineWidth = 1;
+  aCtx.beginPath();
+  for (let i = 0; i < points; i++) {
+    const a = (i / points) * Math.PI * 2;
+    const wobble = 1 + 0.22 * Math.sin(a * 3 + 0.7);
+    const radius = r * wobble;
+    if (i === 0) aCtx.moveTo(Math.cos(a) * radius, Math.sin(a) * radius);
+    else aCtx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
+  }
+  aCtx.closePath();
+  aCtx.fill();
+  aCtx.stroke();
+  aCtx.restore();
+}
+
+function drawFallingMeteors(now) {
+  for (const fm of fallingMeteors) {
+    // Halo glow (drawn behind so the body covers it)
+    aCtx.save();
+    aCtx.fillStyle = 'rgba(255, 100, 30, 0.35)';
+    aCtx.beginPath();
+    aCtx.arc(fm.x, fm.y, 140, 0, Math.PI * 2);
+    aCtx.fill();
+    aCtx.restore();
+    drawIrregularRock(fm.x, fm.y, 100, '#aa3322', 14);
+  }
+}
+
+function drawMeteorPieces() {
+  for (const p of meteorPieces) {
+    drawIrregularRock(p.x, p.y, METEOR_PIECE_RADIUS, '#aa3322', 8);
+  }
+}
+
+function updateMeteorBall(b, now) {
+  spawnMeteorTrail(b);
+  b.meteorSpin += 0.05;
+  if (b.charge >= b.type.maxCharge) {
+    spawnGiantMeteor(b, now);
+    b.charge = 0;
+  }
+}
+
+function updateWheelBall(b, now) {
+  if (b.lastChargeUpdate === 0) b.lastChargeUpdate = now;
+  if (b.wheelPhaseStart === 0) b.wheelPhaseStart = now;
+  const dt = now - b.lastChargeUpdate;
+  b.lastChargeUpdate = now;
+  // Spin proportional to current speed (ω = v / r), so the wheel rolls realistically
+  b.wheelSpin += Math.hypot(b.vx, b.vy) / b.radius;
+  b.charge = b.bar2;
+
+  if (b.wheelPhase === 'normal') {
+    if (b.bar2 >= WHEEL_BAR2_MAX) {
+      // Skill: animate a jump down to the bottom border first
+      b.wheelPhase = 'jumping';
+      b.wheelPhaseStart = now;
+      b.wheelJumpStartX = b.x;
+      b.wheelJumpStartY = b.y;
+      b.vx = 0;
+      b.vy = 0;
+      b.bar1 = 0;
+      return;
+    }
+    b.bar1 = Math.min(WHEEL_BAR1_MAX, b.bar1 + WHEEL_BAR1_RATE_PER_SEC * dt / 1000);
+    if (b.bar1 >= WHEEL_BAR1_MAX) {
+      b.wheelPhase = 'invisible';
+      b.wheelPhaseStart = now;
+      const enemy = findClosestEnemy(b);
+      if (enemy) {
+        const dx = enemy.x - b.x, dy = enemy.y - b.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        b.vx = dx / dist * WHEEL_DASH_SPEED;
+        b.vy = dy / dist * WHEEL_DASH_SPEED;
+      }
+    }
+  } else if (b.wheelPhase === 'invisible') {
+    if (now - b.wheelPhaseStart >= WHEEL_DASH_DURATION_MS) {
+      b.wheelPhase = 'normal';
+      b.bar1 = 0;
+      const a = Math.random() * Math.PI * 2;
+      b.vx = Math.cos(a) * SPEED;
+      b.vy = Math.sin(a) * SPEED;
+      return;
+    }
+    // Home only briefly at the start, then commit to a straight line
+    if (now - b.wheelPhaseStart < WHEEL_DASH_HOMING_MS) {
+      const enemy = findClosestEnemy(b);
+      if (enemy) {
+        const targetAngle = Math.atan2(enemy.y - b.y, enemy.x - b.x);
+        const currentAngle = Math.atan2(b.vy, b.vx);
+        let delta = targetAngle - currentAngle;
+        while (delta >  Math.PI) delta -= 2 * Math.PI;
+        while (delta < -Math.PI) delta += 2 * Math.PI;
+        const turn = Math.sign(delta) * Math.min(Math.abs(delta), WHEEL_DASH_TURN_RATE);
+        const newAngle = currentAngle + turn;
+        b.vx = Math.cos(newAngle) * WHEEL_DASH_SPEED;
+        b.vy = Math.sin(newAngle) * WHEEL_DASH_SPEED;
+      }
+    }
+  } else if (b.wheelPhase === 'jumping') {
+    const t = Math.min(1, (now - b.wheelPhaseStart) / WHEEL_JUMP_DURATION_MS);
+    const targetY = H - b.radius;
+    b.x = b.wheelJumpStartX;
+    b.y = b.wheelJumpStartY + (targetY - b.wheelJumpStartY) * t - WHEEL_JUMP_PEAK * Math.sin(t * Math.PI);
+    b.vx = 0;
+    b.vy = 0;
+    if (t >= 1) {
+      b.wheelPhase = 'border';
+      b.wheelPhaseStart = now;
+      b.x = Math.max(b.radius, Math.min(W - b.radius, b.x));
+      b.y = H - b.radius;
+      b.vx = WHEEL_BORDER_START_SPEED; // start clockwise (rightward along bottom)
+      b.vy = 0;
+      b.wheelBorderSide = 'bottom';
+    }
+  } else if (b.wheelPhase === 'border') {
+    const elapsed = now - b.wheelPhaseStart;
+    const t = Math.min(1, elapsed / WHEEL_BORDER_DURATION_MS);
+    const currentSpeed = WHEEL_BORDER_START_SPEED + (WHEEL_BORDER_END_SPEED - WHEEL_BORDER_START_SPEED) * t;
+    // CW perimeter run, tracked by which side the wheel is currently on.
+    // Snap back to that side every frame so a body bump can't fling the wheel off.
+    const m = b.radius;
+    if (b.wheelBorderSide === 'bottom') {
+      b.y = H - m;
+      if (b.x >= W - m) {
+        b.x = W - m;
+        b.wheelBorderSide = 'right';
+        b.vx = 0; b.vy = -currentSpeed;
+      } else {
+        b.vx = currentSpeed; b.vy = 0;
+      }
+    } else if (b.wheelBorderSide === 'right') {
+      b.x = W - m;
+      if (b.y <= m) {
+        b.y = m;
+        b.wheelBorderSide = 'top';
+        b.vx = -currentSpeed; b.vy = 0;
+      } else {
+        b.vx = 0; b.vy = -currentSpeed;
+      }
+    } else if (b.wheelBorderSide === 'top') {
+      b.y = m;
+      if (b.x <= m) {
+        b.x = m;
+        b.wheelBorderSide = 'left';
+        b.vx = 0; b.vy = currentSpeed;
+      } else {
+        b.vx = -currentSpeed; b.vy = 0;
+      }
+    } else {
+      b.x = m;
+      if (b.y >= H - m) {
+        b.y = H - m;
+        b.wheelBorderSide = 'bottom';
+        b.vx = currentSpeed; b.vy = 0;
+      } else {
+        b.vx = 0; b.vy = currentSpeed;
+      }
+    }
+    b.bar2 = (1 - t) * WHEEL_BAR2_MAX;
+    if (elapsed >= WHEEL_BORDER_DURATION_MS) {
+      b.wheelPhase = 'final';
+      b.wheelPhaseStart = now;
+      const enemy = findClosestEnemy(b);
+      if (enemy) {
+        const dx = enemy.x - b.x, dy = enemy.y - b.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        b.vx = dx / dist * currentSpeed;
+        b.vy = dy / dist * currentSpeed;
+      }
+    }
+  } else if (b.wheelPhase === 'final') {
+    if (now - b.wheelPhaseStart >= 3000) {
+      // Safety: end skill if dash never connects
+      b.wheelPhase = 'normal';
+      b.bar2 = 0;
+      const a = Math.random() * Math.PI * 2;
+      b.vx = Math.cos(a) * SPEED;
+      b.vy = Math.sin(a) * SPEED;
+    }
+  }
+}
+
+function handleWheelCollision(wheel, enemy) {
+  if (wheel.team === enemy.team) return;
+  if (wheel.wheelPhase === 'normal') {
+    wheel.bar1 = 0; // bounce-cancel
+  } else if (wheel.wheelPhase === 'invisible') {
+    wheel.wheelPhase = 'normal';
+    wheel.bar1 = 0;
+    wheel.bar2 = Math.min(WHEEL_BAR2_MAX, wheel.bar2 + 1);
+    const a = Math.random() * Math.PI * 2;
+    wheel.vx = Math.cos(a) * SPEED;
+    wheel.vy = Math.sin(a) * SPEED;
+  } else if (wheel.wheelPhase === 'final') {
+    wheel.wheelPhase = 'normal';
+    wheel.bar2 = 0;
+    // Decrease speed back to normal, preserve direction
+    const speed = Math.hypot(wheel.vx, wheel.vy) || 1;
+    wheel.vx = wheel.vx / speed * SPEED;
+    wheel.vy = wheel.vy / speed * SPEED;
   }
 }
 
@@ -2006,6 +3525,18 @@ function step() {
       updateMagician(b, now);
     } else if (b.type.id === 'beam') {
       updateBeamBall(b, now);
+    } else if (b.type.id === 'parry') {
+      updateParry(b, now);
+    } else if (b.type.id === 'trip') {
+      updateTripWire(b);
+    } else if (b.type.id === 'mace') {
+      updateMaceBall(b, now);
+    } else if (b.type.id === 'orbit') {
+      updateOrbitBall(b, now);
+    } else if (b.type.id === 'meteor') {
+      updateMeteorBall(b, now);
+    } else if (b.type.id === 'wheel') {
+      updateWheelBall(b, now);
     }
   }
 
@@ -2014,14 +3545,27 @@ function step() {
     if (b.hp <= 0) continue;
     if (b.state === 'windup') continue;
     if (b.freezeEndTime > now) continue; // frozen — skip movement, keep stored velocity
-    b.x += b.vx;
-    b.y += b.vy;
+    const slow = (b.slowedUntil > now) ? GLOOMY_SLOW_FACTOR : 1;
+    b.x += b.vx * slow;
+    b.y += b.vy * slow;
     let wallHit = false;
-    if (b.x - b.radius < 0) { b.x = b.radius;     b.vx =  Math.abs(b.vx); wallHit = true; }
-    if (b.x + b.radius > W) { b.x = W - b.radius; b.vx = -Math.abs(b.vx); wallHit = true; }
-    if (b.y - b.radius < 0) { b.y = b.radius;     b.vy =  Math.abs(b.vy); wallHit = true; }
-    if (b.y + b.radius > H) { b.y = H - b.radius; b.vy = -Math.abs(b.vy); wallHit = true; }
-    if (wallHit) endDash(b);
+    let anchorX = b.x, anchorY = b.y;
+    if (b.x - b.radius < 0) { b.x = b.radius;     b.vx =  Math.abs(b.vx); wallHit = true; anchorX = 0; }
+    if (b.x + b.radius > W) { b.x = W - b.radius; b.vx = -Math.abs(b.vx); wallHit = true; anchorX = W; }
+    if (b.y - b.radius < 0) { b.y = b.radius;     b.vy =  Math.abs(b.vy); wallHit = true; anchorY = 0; }
+    if (b.y + b.radius > H) { b.y = H - b.radius; b.vy = -Math.abs(b.vy); wallHit = true; anchorY = H; }
+    if (wallHit) {
+      endDash(b);
+      if (b.type.id === 'trip') handleTripWireBounce(b, now, anchorX, anchorY);
+      if (b.type.id === 'wheel' && b.wheelPhase === 'final') {
+        b.wheelPhase = 'normal';
+        b.bar2 = 0;
+        // Wall already flipped vx/vy direction; just normalize magnitude to SPEED
+        const speed = Math.hypot(b.vx, b.vy) || 1;
+        b.vx = b.vx / speed * SPEED;
+        b.vy = b.vy / speed * SPEED;
+      }
+    }
   }
 
   let dealt = false;
@@ -2068,6 +3612,10 @@ function step() {
       // damage reflects the speed at impact, not after the elastic exchange.
       const aDmg = a.team !== c.team ? getBodyDamage(a) : 0;
       const cDmg = a.team !== c.team ? getBodyDamage(c) : 0;
+      // Capture pre-collision dashing state so a parry triggered DURING this
+      // body collision doesn't get cancelled by endDash() at the bottom.
+      const aWasDashing = a.state === 'dashing';
+      const cWasDashing = c.state === 'dashing';
 
       const overlap = (minDist - dist) / 2;
       const nx = dx / dist, ny = dy / dist;
@@ -2080,10 +3628,27 @@ function step() {
       a.vx += diff * nx; a.vy += diff * ny;
       c.vx -= diff * nx; c.vy -= diff * ny;
 
-      if (aDmg > 0 && c.state !== 'dashing') dealt = tryDealDamage(a, c, aDmg, now) || dealt;
-      if (cDmg > 0 && a.state !== 'dashing') dealt = tryDealDamage(c, a, cDmg, now) || dealt;
-      endDash(a);
-      endDash(c);
+      // Parry targets always get the damage attempt (so they can roll), even mid-dash.
+      // Wheel ball is immune to body damage during invisible-dash.
+      const cImmune = (c.state === 'dashing' && c.type.id !== 'parry') || (c.type.id === 'wheel' && c.wheelPhase === 'invisible');
+      const aImmune = (a.state === 'dashing' && a.type.id !== 'parry') || (a.type.id === 'wheel' && a.wheelPhase === 'invisible');
+      if (aDmg > 0 && !cImmune) {
+        if (tryDealDamage(a, c, aDmg, now)) {
+          dealt = true;
+          if (a.type.id === 'meteor') applyMeteorBurn(c, a.team, now);
+        }
+      }
+      if (cDmg > 0 && !aImmune) {
+        if (tryDealDamage(c, a, cDmg, now)) {
+          dealt = true;
+          if (c.type.id === 'meteor') applyMeteorBurn(a, c.team, now);
+        }
+      }
+      if (a.type.id === 'wheel') handleWheelCollision(a, c);
+      if (c.type.id === 'wheel') handleWheelCollision(c, a);
+      // Only end dashes that weren't (re-)triggered by a parry on THIS frame.
+      if (aWasDashing && a.dashTriggeredAt !== now) endDash(a);
+      if (cWasDashing && c.dashTriggeredAt !== now) endDash(c);
     }
   }
 
@@ -2122,6 +3687,9 @@ function drawBattle() {
   if (hitFlashFrames > 0) hitFlashFrames--;
 
   drawBombs(now);
+  drawTraps();
+  drawPendingStrings();
+  drawGloomTiles(now);
   drawParticles();
   drawLightningSpots(now);
 
@@ -2147,7 +3715,26 @@ function drawBattle() {
       aCtx.stroke();
     }
 
-    if (b.burnEndTime > now) {
+    if (b.type.id === 'parry' && b.parrySkillEndTime > now) {
+      const pulse = 0.5 + 0.5 * Math.sin(now / 80);
+      aCtx.strokeStyle = `rgba(255, 255, 255, ${0.5 + pulse * 0.4})`;
+      aCtx.lineWidth = 4;
+      aCtx.beginPath();
+      aCtx.arc(b.x, b.y, b.radius + 6, 0, Math.PI * 2);
+      aCtx.stroke();
+    }
+
+    if (b.type.id === 'beam' && b.beamState === 'skill_aim') {
+      const elapsed = now - b.beamStateStart;
+      const pulse = 0.5 + 0.5 * Math.sin(elapsed / 60);
+      aCtx.strokeStyle = `rgba(255, 60, 60, ${0.4 + pulse * 0.5})`;
+      aCtx.lineWidth = 4;
+      aCtx.beginPath();
+      aCtx.arc(b.x, b.y, b.radius + 6, 0, Math.PI * 2);
+      aCtx.stroke();
+    }
+
+    if (b.burnEndTime > now || b.meteorBurnUntil > now) {
       aCtx.fillStyle = 'rgba(255, 119, 51, 0.35)';
       aCtx.beginPath();
       aCtx.arc(b.x, b.y, b.radius + 5, 0, Math.PI * 2);
@@ -2160,7 +3747,11 @@ function drawBattle() {
       aCtx.fill();
     }
 
-    drawBallAt(aCtx, b.type, b.x, b.y, b.radius, b.teamColor, { bladeAngle: b.bladeAngle, gunAngle: b.gunAngle, elemAngle: b.elemAngle, beamAngle: b.beamAngle });
+    const beamSkill = b.type.id === 'beam' && (b.beamState === 'skill_aim' || b.beamState === 'skill_fire');
+    const wheelInvisible = b.type.id === 'wheel' && b.wheelPhase === 'invisible';
+    if (wheelInvisible) aCtx.globalAlpha = 0.15;
+    drawBallAt(aCtx, b.type, b.x, b.y, b.radius, b.teamColor, { bladeAngle: b.bladeAngle, gunAngle: b.gunAngle, elemAngle: b.elemAngle, beamAngle: b.beamAngle, beamSkill, meteorSpin: b.meteorSpin, wheelSpin: b.wheelSpin });
+    if (wheelInvisible) aCtx.globalAlpha = 1;
 
     aCtx.fillStyle = 'black';
     aCtx.font = `bold ${Math.round(b.radius * 0.65)}px system-ui`;
@@ -2172,6 +3763,11 @@ function drawBattle() {
   drawBullets();
   drawMagicBalls();
   drawCards();
+  drawMaces();
+  drawSpikes();
+  drawOrbits();
+  drawMeteorPieces();
+  drawFallingMeteors(now);
   drawBeamEffects();
   drawFragments();
   drawLasers(now);
@@ -2216,6 +3812,13 @@ function loop() {
     updateLightningSpots(now);
     updateParticles();
     updateCards(now);
+    updateTraps(now);
+    updateMaces(now);
+    updateSpikes(now);
+    updateOrbits(now);
+    updateGloomTiles(now);
+    updateFallingMeteors(now);
+    updateMeteorPieces(now);
     drawBattle();
   }
   requestAnimationFrame(loop);
